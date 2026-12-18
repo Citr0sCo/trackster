@@ -19,7 +19,7 @@ public interface IShowsRepository
     Task ImportShow(UserRecord user, ShowRecord show, List<GenreRecord> genres);
     Task ImportSeason(UserRecord user, ShowRecord show, SeasonRecord season);
     Task ImportEpisode(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode);
-    Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt);
+    Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt, TimeSpan? suppressionWindow = null);
     List<WatchedEpisode> SearchWatchedEpisodes(string username, string query, int results);
     Task<int> RemoveFromWatchHistory(string username, string slug, int seasonNumber, int episodeNumber);
     ShowRecord? GetShowByReference(Guid identifier);
@@ -484,7 +484,7 @@ public class ShowsRepository : IShowsRepository
         }
     }
 
-    public async Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt)
+    public async Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt, TimeSpan? suppressionWindow = null)
     {
         using (var context = new DatabaseContext())
         using (var transaction = await context.Database.BeginTransactionAsync())
@@ -541,7 +541,8 @@ public class ShowsRepository : IShowsRepository
                     .Select(x => x.WatchedAt)
                     .ToList();
 
-                if (WatchHistoryMatcher.Contains(existingWatches, watchedAt))
+                if (WatchHistoryMatcher.Contains(existingWatches, watchedAt)
+                    || (suppressionWindow.HasValue && WatchHistoryMatcher.Contains(existingWatches, watchedAt, suppressionWindow.Value)))
                 {
                     await transaction.RollbackAsync();
                     return false;

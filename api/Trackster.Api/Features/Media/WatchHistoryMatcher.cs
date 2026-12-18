@@ -9,14 +9,41 @@ public static class WatchHistoryMatcher
     /// </summary>
     private static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Plex scrobbles again when playback is scrubbed into the last few percent of a file, so
+    /// re-watching a credits scene would otherwise add a watch record. Suppressing a mark while
+    /// the previous one is inside this window keeps those scrubs from duplicating the history.
+    /// </summary>
+    private static readonly TimeSpan MaximumWatchedMarkGap = TimeSpan.FromMinutes(30);
+
+    public static TimeSpan MinimumWatchedMarkGap(int mediaDurationMilliseconds)
+    {
+        if (mediaDurationMilliseconds <= 0)
+            return MaximumWatchedMarkGap;
+
+        var duration = TimeSpan.FromMilliseconds(mediaDurationMilliseconds);
+
+        return duration < MaximumWatchedMarkGap ? duration : MaximumWatchedMarkGap;
+    }
+
     public static bool IsSameWatch(DateTime existing, DateTime incoming)
     {
-        return (existing - incoming).Duration() <= Tolerance;
+        return IsSameWatch(existing, incoming, Tolerance);
+    }
+
+    public static bool IsSameWatch(DateTime existing, DateTime incoming, TimeSpan tolerance)
+    {
+        return (existing - incoming).Duration() <= tolerance;
     }
 
     public static bool Contains(IEnumerable<DateTime> existingWatches, DateTime incoming)
     {
-        return existingWatches.Any(existing => IsSameWatch(existing, incoming));
+        return Contains(existingWatches, incoming, Tolerance);
+    }
+
+    public static bool Contains(IEnumerable<DateTime> existingWatches, DateTime incoming, TimeSpan tolerance)
+    {
+        return existingWatches.Any(existing => IsSameWatch(existing, incoming, tolerance));
     }
 
     public static List<DateTime> Distinct(IEnumerable<DateTime> watchedAt)

@@ -51,6 +51,7 @@ public class PlexWebhookService
                 ParentTitle = parsedJson.Metadata.ParentTitle,
                 GrandParentTitle = parsedJson.Metadata.GrandparentTitle,
                 SeasonNumber = parsedJson.Metadata.ParentIndex,
+                Duration = parsedJson.Metadata.Duration,
             });
         }
 

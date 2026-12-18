@@ -200,10 +200,10 @@ public class MediaService
     public async Task MarkMediaAsWatched(MarkMediaAsWatchedRequest request)
     {
         if (request.MediaType == MOVIE_MEDIA_TYPE)
-            await MarkMovieAsWatched(request.Username, request.Title, request.Year, request.RequestDebug);
+            await MarkMovieAsWatched(request.Username, request.Title, request.Year, request.Duration, request.RequestDebug);
 
         if (request.MediaType == EPISODE_MEDIA_TYPE)
-            await MarkEpisodeAsWatched(request.Username, request.GrandParentTitle, request.ParentTitle, request.Title, request.Year, request.SeasonNumber);
+            await MarkEpisodeAsWatched(request.Username, request.GrandParentTitle, request.ParentTitle, request.Title, request.Year, request.SeasonNumber, request.Duration);
     }
 
     public async Task MarkMediaAsWatchingNow(MarkMediaAsWatchingNowRequest request)
@@ -261,13 +261,20 @@ public class MediaService
         Console.WriteLine($"Marking a media as paused watching. {request.Title}, {request.GrandParentTitle}, {request.SeasonNumber}, {request.Year}.");
     }
 
-    private async Task MarkMovieAsWatched(string username, string title, int year, bool requestDebug)
+    private async Task MarkMovieAsWatched(string username, string title, int year, int durationMilliseconds, bool requestDebug)
     {
         try
         {
             var user = await _usersService.GetUserByUsername(username);
             var movie = await _moviesService.SearchForMovieBy(title, year, requestDebug);
-            await _moviesService.MarkMovieAsWatched(user, movie, DateTime.UtcNow);
+            var suppressionWindow = WatchHistoryMatcher.MinimumWatchedMarkGap(durationMilliseconds);
+
+            if (!await _moviesService.MarkMovieAsWatched(user, movie, DateTime.UtcNow, suppressionWindow))
+            {
+                Console.WriteLine($"[INFO] - Ignored watch for Movie '{title} ({year})': watched within the last {suppressionWindow.TotalMinutes:0.#} minutes.");
+                return;
+            }
+
             await _notificationsService.Send($"Movie '{title} ({year})' marked as watched.");
         }
         catch (Exception ex)
@@ -278,13 +285,20 @@ public class MediaService
         }
     }
 
-    private async Task MarkEpisodeAsWatched(string username, string showTitle, string seasonTitle, string episodeTitle, int year, int seasonNumber, bool requestDebug = false)
+    private async Task MarkEpisodeAsWatched(string username, string showTitle, string seasonTitle, string episodeTitle, int year, int seasonNumber, int durationMilliseconds, bool requestDebug = false)
     {
         try
         {
             var user = await _usersService.GetUserByUsername(username);
             var episode = await _showsService.SearchForEpisode(showTitle, seasonTitle, episodeTitle, year, seasonNumber, requestDebug);
-            await _showsService.MarkEpisodeAsWatched(user, episode.Season.Show, episode.Season, episode, DateTime.Now);
+            var suppressionWindow = WatchHistoryMatcher.MinimumWatchedMarkGap(durationMilliseconds);
+
+            if (!await _showsService.MarkEpisodeAsWatched(user, episode.Season.Show, episode.Season, episode, DateTime.Now, suppressionWindow))
+            {
+                Console.WriteLine($"[INFO] - Ignored watch for Episode '{episodeTitle}' of show '{showTitle}': watched within the last {suppressionWindow.TotalMinutes:0.#} minutes.");
+                return;
+            }
+
             await _notificationsService.Send($"Episode '{episodeTitle}' of show '{showTitle}' marked as watched.");
         }
         catch (Exception ex)

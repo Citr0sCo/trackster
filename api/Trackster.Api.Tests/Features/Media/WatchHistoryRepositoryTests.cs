@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Trackster.Api.Data;
 using Trackster.Api.Data.Records;
+using Trackster.Api.Features.Media;
 using Trackster.Api.Features.Movies;
 using Trackster.Api.Features.Shows;
 
@@ -54,6 +55,62 @@ public class WatchHistoryRepositoryTests
         using var context = new DatabaseContext();
         Assert.That(context.MovieUserLinks.Count(), Is.EqualTo(1));
         Assert.That(context.Movies.Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task MarkMovieAsWatched_IgnoresRepeatedWatchInsideTheSuppressionWindow()
+    {
+        var repository = new MoviesRepository();
+        var user = CreateUser();
+        var movie = CreateMovie();
+        var suppressionWindow = WatchHistoryMatcher.MinimumWatchedMarkGap(45 * 60 * 1000);
+
+        var firstWatch = await repository.MarkMovieAsWatched(user, movie, FirstWatch, suppressionWindow);
+        var scrubbedWatch = await repository.MarkMovieAsWatched(user, movie, FirstWatch.AddMinutes(29), suppressionWindow);
+        var laterWatch = await repository.MarkMovieAsWatched(user, movie, FirstWatch.AddMinutes(31), suppressionWindow);
+
+        Assert.That(firstWatch, Is.True);
+        Assert.That(scrubbedWatch, Is.False);
+        Assert.That(laterWatch, Is.True);
+
+        using var context = new DatabaseContext();
+        Assert.That(context.MovieUserLinks.Count(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task MarkMovieAsWatched_WithoutASuppressionWindow_KeepsEveryWatch()
+    {
+        var repository = new MoviesRepository();
+        var user = CreateUser();
+        var movie = CreateMovie();
+
+        await repository.MarkMovieAsWatched(user, movie, FirstWatch);
+        var scrubbedWatch = await repository.MarkMovieAsWatched(user, movie, FirstWatch.AddMinutes(10));
+
+        Assert.That(scrubbedWatch, Is.True);
+
+        using var context = new DatabaseContext();
+        Assert.That(context.MovieUserLinks.Count(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task MarkEpisodeAsWatched_UsesTheEpisodeLengthWhenItIsShorterThanThirtyMinutes()
+    {
+        var repository = new ShowsRepository();
+        var user = CreateUser();
+        var (show, season, episode) = CreateEpisode();
+        var suppressionWindow = WatchHistoryMatcher.MinimumWatchedMarkGap(5 * 60 * 1000);
+
+        var firstWatch = await repository.MarkEpisodeAsWatched(user, show, season, episode, FirstWatch, suppressionWindow);
+        var scrubbedWatch = await repository.MarkEpisodeAsWatched(user, show, season, episode, FirstWatch.AddMinutes(4), suppressionWindow);
+        var laterWatch = await repository.MarkEpisodeAsWatched(user, show, season, episode, FirstWatch.AddMinutes(6), suppressionWindow);
+
+        Assert.That(firstWatch, Is.True);
+        Assert.That(scrubbedWatch, Is.False);
+        Assert.That(laterWatch, Is.True);
+
+        using var context = new DatabaseContext();
+        Assert.That(context.EpisodeUserLinks.Count(), Is.EqualTo(2));
     }
 
     [Test]

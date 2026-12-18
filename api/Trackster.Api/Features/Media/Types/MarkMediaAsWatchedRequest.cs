@@ -9,5 +9,6 @@ public class MarkMediaAsWatchedRequest
     public string ParentTitle { get; set; }
     public string GrandParentTitle { get; set; }
     public int SeasonNumber { get; set; }
+    public int Duration { get; set; }
     public bool RequestDebug { get; set; }
 }

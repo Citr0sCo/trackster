@@ -16,7 +16,7 @@ public interface IMoviesRepository
     Movie? GetMovieBySlug(string slug);
     List<WatchedMovie> GetWatchedHistoryBySlug(string username, string slug);
     MovieRecord? GetMovieByTmdbId(string tmdbId);
-    Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt);
+    Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt, TimeSpan? suppressionWindow = null);
     List<WatchedMovie> SearchWatchedMovies(string username, string query, int results);
     Task<int> RemoveFromWatchHistory(string username, string slug);
     Task<MovieRecord> UpdateMovie(MovieRecord movieRecord, List<GenreRecord> genres);
@@ -166,7 +166,7 @@ public class MoviesRepository : IMoviesRepository
         }
     }
 
-    public async Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt)
+    public async Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt, TimeSpan? suppressionWindow = null)
     {
         using (var context = new DatabaseContext())
         using (var transaction = await context.Database.BeginTransactionAsync())
@@ -198,7 +198,8 @@ public class MoviesRepository : IMoviesRepository
                     .Select(x => x.WatchedAt)
                     .ToList();
 
-                if (WatchHistoryMatcher.Contains(existingWatches, watchedAt))
+                if (WatchHistoryMatcher.Contains(existingWatches, watchedAt)
+                    || (suppressionWindow.HasValue && WatchHistoryMatcher.Contains(existingWatches, watchedAt, suppressionWindow.Value)))
                 {
                     await transaction.RollbackAsync();
                     return false;

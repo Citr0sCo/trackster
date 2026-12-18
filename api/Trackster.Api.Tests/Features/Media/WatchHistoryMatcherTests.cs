@@ -35,6 +35,27 @@ public class WatchHistoryMatcherTests
     }
 
     [Test]
+    public void Contains_WithTolerance_UsesTheGivenWindow()
+    {
+        var existing = new[] { WatchedAt.AddMinutes(-20) };
+
+        Assert.That(WatchHistoryMatcher.Contains(existing, WatchedAt, TimeSpan.FromMinutes(30)), Is.True);
+        Assert.That(WatchHistoryMatcher.Contains(existing, WatchedAt, TimeSpan.FromMinutes(10)), Is.False);
+    }
+
+    [TestCase(0, 30)]
+    [TestCase(5 * 60 * 1000, 5)]
+    [TestCase(29 * 60 * 1000, 29)]
+    [TestCase(30 * 60 * 1000, 30)]
+    [TestCase(135 * 60 * 1000, 30)]
+    public void MinimumWatchedMarkGap_IsTheMediaLengthCappedAtThirtyMinutes(int durationMilliseconds, int expectedMinutes)
+    {
+        var gap = WatchHistoryMatcher.MinimumWatchedMarkGap(durationMilliseconds);
+
+        Assert.That(gap, Is.EqualTo(TimeSpan.FromMinutes(expectedMinutes)));
+    }
+
+    [Test]
     public void Distinct_CollapsesNearDuplicateTimestamps()
     {
         var result = WatchHistoryMatcher.Distinct(new[]
