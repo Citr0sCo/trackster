@@ -23,7 +23,7 @@ public interface IShowsService
     GetSeasonResponse GetSeasonByNumber(string slug, int seasonNumber);
     GetEpisodeResponse GetEpisodeByNumber(string slug, int seasonNumber, int episodeNumber);
     GetEpisodeWatchedHistoryResponse GetWatchedHistoryByEpisodeNumber(string username, string slug, int seasonNumber, int episodeNumber);
-    Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt);
+    Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt, TimeSpan? suppressionWindow = null);
     List<WatchedEpisode> SearchWatchedEpisodes(string username, string query, int results);
     Task<int> RemoveFromWatchHistory(string username, string slug, int seasonNumber, int episodeNumber);
     ShowRecord? GetShowByReference(Guid identifier);
@@ -314,9 +314,9 @@ public class ShowsService : IShowsService
         return new GetEpisodeWatchedHistoryResponse();
     }
 
-    public async Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt)
+    public async Task<bool> MarkEpisodeAsWatched(UserRecord user, ShowRecord show, SeasonRecord season, EpisodeRecord episode, DateTime watchedAt, TimeSpan? suppressionWindow = null)
     {
-        return await _repository.MarkEpisodeAsWatched(user, show, season, episode, watchedAt);
+        return await _repository.MarkEpisodeAsWatched(user, show, season, episode, watchedAt, suppressionWindow);
     }
 
     public List<WatchedEpisode> SearchWatchedEpisodes(string username, string query, int results)

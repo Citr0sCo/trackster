@@ -16,7 +16,7 @@ public interface IMoviesService
 
     GetMovieWatchedHistoryResponse GetWatchedHistoryBySlug(string username, string slug);
     MovieRecord? GetMovieByTmdbId(string tmdbId);
-    Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt);
+    Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt, TimeSpan? suppressionWindow = null);
     List<WatchedMovie> SearchWatchedMovies(string username, string query, int results);
     Task<int> RemoveFromWatchHistory(string username, string slug);
     Task<List<GenreRecord>> FindOrCreateGenres(List<string> genres);
@@ -167,9 +167,9 @@ public class MoviesService : IMoviesService
         return _repository.GetMovieByTmdbId(tmdbId);
     }
 
-    public async Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt)
+    public async Task<bool> MarkMovieAsWatched(UserRecord user, MovieRecord movie, DateTime watchedAt, TimeSpan? suppressionWindow = null)
     {
-        return await _repository.MarkMovieAsWatched(user, movie, watchedAt);
+        return await _repository.MarkMovieAsWatched(user, movie, watchedAt, suppressionWindow);
     }
 
     public List<WatchedMovie> SearchWatchedMovies(string username, string query, int results)
