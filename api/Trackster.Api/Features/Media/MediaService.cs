@@ -269,7 +269,9 @@ public class MediaService
             var movie = await _moviesService.SearchForMovieBy(title, year, requestDebug);
             var suppressionWindow = WatchHistoryMatcher.MinimumWatchedMarkGap(durationMilliseconds);
 
-            if (!await _moviesService.MarkMovieAsWatched(user, movie, DateTime.UtcNow, suppressionWindow))
+            // SQLite drops DateTime.Kind and the API returns the value without an offset, so watch
+            // times are stored in the server's wall-clock time. The episode path does the same.
+            if (!await _moviesService.MarkMovieAsWatched(user, movie, DateTime.Now, suppressionWindow))
             {
                 Console.WriteLine($"[INFO] - Ignored watch for Movie '{title} ({year})': watched within the last {suppressionWindow.TotalMinutes:0.#} minutes.");
                 return;
